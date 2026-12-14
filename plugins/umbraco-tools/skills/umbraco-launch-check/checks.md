@@ -49,8 +49,12 @@ Verify every Umbraco-specific expectation against docs.umbraco.com for the proje
 
 Stage is public (not IP-restricted), so stage must be protected from indexing by headers/meta/robots alone.
 
+**Header + meta rule (all envs, code and live)**: wherever a noindex rule is set, it must be sent as an `X-Robots-Tag` response header **and**, on HTML pages, as `<meta name="robots">` in `<head>`, with the same directives. Non-HTML files (media, PDFs) can only be covered by the header. This applies to environment-wide rules and to per-page or per-section ones; a noindexed page that links to files which must not be indexed needs the header on those files too.
+
 - **Stage (S)**:
-  - Every HTML response has `<meta name="robots" content="noindex, nofollow">` **and** an `X-Robots-Tag: noindex, nofollow` header. The header also covers PDFs, images and other media; ❌ if only the meta tag is present (media/PDF files from stage can get indexed). Check a media file (`/media/...pdf` or image) for the header too.
+  - Every HTML response has `<meta name="robots" content="noindex, nofollow">` **and** an `X-Robots-Tag: noindex, nofollow` header. ❌ if either is missing.
+  - Every non-HTML response has the header too: check at least one `/media/...` PDF, one `/media/...` image (also with `?width=`) and one `wwwroot` file. ❌ if missing.
+  - Code/fix: set the header where it covers static and media files - `web.config` `httpProtocol/customHeaders` (in the stage transform), or middleware registered **before** `app.UseUmbraco()`, so it runs ahead of both ImageSharp (`?width=` URLs) and the static file middleware (`/media`, `wwwroot`). Header middleware registered later can miss those responses, and an MVC filter covers pages only. A proposed noindex fix always includes both the header and the meta tag.
   - robots.txt returns `Disallow: /` for `*`. Note in the item: robots disallow alone does not stop indexing of linked URLs, which is why `noindex` is also required - and that crawlers only see `noindex` on pages they are allowed to crawl, so the header is the dependable part.
   - Canonical tags on stage pointing to prod are acceptable; canonical pointing to stage is fine too as long as noindex is present.
   - Search Google for `site:<stage host>` is not possible automatically - add a 🔍 manual item: "Search `site:<stage host>` in Google; if results appear, request removal in the stage GSC property or keep noindex until they drop."
